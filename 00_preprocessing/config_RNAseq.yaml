@@ -1,0 +1,90 @@
+prefix: "HappyMums"
+data_dir: /mnt/IM/data/RNA-Seq/HappyMums_WP6/WP6_Placenta_Brains/
+run_rseqc: True
+samples:
+  - PFCdams_001
+  - PFCdams_002
+  - PFCdams_003
+  - PFCdams_004
+  - PFCdams_005
+  - PFCdams_006
+  - PFCdams_007
+  - PFCdams_008
+  - PFCdams_009
+  - PFCdams_010
+  - FetalBrainMale_011
+  - FetalBrainMale_012
+  - FetalBrainMale_013
+  - FetalBrainMale_014
+  - FetalBrainMale_015
+  - FetalBrainMale_016
+  - FetalBrainMale_017
+  - FetalBrainMale_018
+  - FetalBrainMale_019
+  - FetalBrainMale_020
+  - FetalBrainFemale_021
+  - FetalBrainFemale_022
+  - FetalBrainFemale_023
+  - FetalBrainFemale_024
+  - FetalBrainFemale_025
+  - FetalBrainFemale_026
+  - FetalBrainFemale_027
+  - FetalBrainFemale_028
+  - FetalBrainFemale_029
+  - FetalBrainFemale_030
+  - PFCMalesF2_031
+  - PFCMalesF2_032
+  - PFCMalesF2_033
+  - PFCMalesF2_034
+  - PFCMalesF2_035
+  - PFCMalesF2_036
+  - PFCMalesF2_037
+  - PFCMalesF2_038
+  - PFCMalesF2_039
+  - PFCMalesF2_040
+  - PFCFemalesF2_041
+  - PFCFemalesF2_042
+  - PFCFemalesF2_043
+  - PFCFemalesF2_044
+  - PFCFemalesF2_045
+  - PFCFemalesF2_046
+  - PFCFemalesF2_047
+  - PFCFemalesF2_048
+  - PFCFemalesF2_049
+  - PFCFemalesF2_050
+  - PlacentaMales_051
+  - PlacentaMales_052
+  - PlacentaMales_053
+  - PlacentaMales_054
+  - PlacentaMales_055
+  - PlacentaMales_056
+  - PlacentaMales_057
+  - PlacentaMales_058
+  - PlacentaMales_059
+  - PlacentaMales_060
+  - PlacentaFemales_061
+  - PlacentaFemales_062
+  - PlacentaFemales_063
+  - PlacentaFemales_064
+  - PlacentaFemales_065
+  - PlacentaFemales_066
+  - PlacentaFemales_067
+  - PlacentaFemales_068
+  - PlacentaFemales_069
+  - PlacentaFemales_070
+trimming_params:
+    quality: 30
+    length: 30
+    stringency: 2
+fastq_screen_conf: "/mnt/IM/groupMansuy/kerem/auxiliary/conf/fastq_screen.conf"
+salmon_index_dir: "/mnt/groupMansuy/kerem/auxiliary/genomes/mm10_salmon_index"
+star_genome_dir: "/mnt/groupMansuy/kerem/auxiliary/genomes/mm10_star_125_refGene"
+GTF_file: "/mnt/groupMansuy/kerem/auxiliary/genomes/mm10_raw/mm10.refGene.gtf"
+GTF_file_v3: "/mnt/groupMansuy/kerem/auxiliary/genomes/mm10_raw/mm10.refGene_modified.gtf"
+bed_file: "/mnt/groupMansuy/kerem/auxiliary/genomes/mm10_raw/mm10.knownGene.bed12"
+ANALYSIS_DIRS:
+  - 01_FastQC_raw_data
+  - 02_trimmed_data
+  - 03_FastQC_trimmed_data
+  - 04_FQScreen_trimmed_data
+  - 05_salmon_quant

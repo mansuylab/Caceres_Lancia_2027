@@ -1,0 +1,335 @@
+configfile: "config.yaml"
+
+# Defining F1_samples
+F1_samples = [s for s in config["samples"] if s.startswith('B6-F1') or s.startswith('PWK-F1')]
+
+# Expand analysis directories for rule all targets
+analysis_targets = []
+for analysis in config["ANALYSIS_DIRS"]:
+    # Skip if run_rseqc is False and the analysis is 12_GeneBodyCov
+    if (not config["run_rseqc"] and analysis == "12_GeneBodyCov"):
+        continue
+    analysis_targets.append(f"results/02_qc_plots/{analysis}/multiqc_report.html")
+
+input_files = [
+]
+
+input_files.extend(
+    expand(
+        [
+        "results/01_preprocess/10_salmon_GCbiascorrected/{sample}_quant/quant.sf"
+        ],
+        sample=config["samples"]
+    )
+)
+
+
+# Adding analysis_targets to the list of input files (Multiqc outputs)
+#input_files.extend(analysis_targets)
+
+rule all:
+    input:
+        input_files
+        
+rule fqc_raw_data_R1:
+    input:
+        fastq=config["data_dir"] + "{sample}_R1.fastq.gz"
+    output:
+        html="results/01_preprocess/01_FastQC_raw_data/{sample}_R1_fastqc.html",
+        zip="results/01_preprocess/01_FastQC_raw_data/{sample}_R1_fastqc.zip"
+    log:
+        "logs/01_FastQC_rawdata/{sample}_1.log"
+    conda:
+        "envs/fastq.yaml"
+    threads: 2
+    shell:
+        "fastqc -t {threads} -o results/01_preprocess/01_FastQC_raw_data/ {input.fastq} > {log} 2>&1"
+
+rule fqc_raw_data_R2:
+    input:
+        fastq=config["data_dir"] + "{sample}_R2.fastq.gz"
+    output:
+        html="results/01_preprocess/01_FastQC_raw_data/{sample}_R2_fastqc.html",
+        zip="results/01_preprocess/01_FastQC_raw_data/{sample}_R2_fastqc.zip"
+    log:
+        "logs/01_FastQC_rawdata/{sample}_2.log"
+    conda:
+        "envs/fastq.yaml"
+    threads: 2
+    shell:
+        "fastqc -t {threads} -o results/01_preprocess/01_FastQC_raw_data/ {input.fastq} > {log} 2>&1"
+
+rule trimming:
+    input:
+        read1=config["data_dir"] + "{sample}_R1.fastq.gz",
+        read2=config["data_dir"] + "{sample}_R2.fastq.gz"
+    output:
+        trimmed1=temp("results/01_preprocess/02_trimmed_data/{sample}_R1_val_1.fq.gz"),
+        trimmed2=temp("results/01_preprocess/02_trimmed_data/{sample}_R2_val_2.fq.gz")
+    params:
+        quality=config["trimming_params"]["quality"],
+        length=config["trimming_params"]["length"],
+        stringency=config["trimming_params"]["stringency"]
+    log:
+        "logs/02_trimming/{sample}_trimming.log"
+    conda:
+        "envs/trimg.yaml"
+    threads: 2
+    shell:
+        """
+        trim_galore --paired \
+            -q {params.quality} \
+            --length {params.length} \
+            --trim-n \
+            --stringency {params.stringency} \
+            --output_dir results/01_preprocess/02_trimmed_data/ \
+            {input.read1} {input.read2} \
+            > {log} 2>&1
+        """
+
+rule fqc_trimmed_data_R1:
+    input:
+        trimmed_fq="results/01_preprocess/02_trimmed_data/{sample}_R1_val_1.fq.gz"
+    output:
+        html="results/01_preprocess/03_FastQC_trimmed_data/{sample}_R1_val_1_fastqc.html",
+        zip="results/01_preprocess/03_FastQC_trimmed_data/{sample}_R1_val_1_fastqc.zip"
+    log:
+        "logs/03_FastQC_trimmed/{sample}_R1_trimmed.log"
+    conda:
+        "envs/fastq.yaml"
+    threads: 2
+    shell:
+        "fastqc -t {threads} -o results/01_preprocess/03_FastQC_trimmed_data/ {input.trimmed_fq} > {log} 2>&1"
+
+rule fqc_trimmed_data_R2:
+    input:
+        trimmed_fq="results/01_preprocess/02_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        html="results/01_preprocess/03_FastQC_trimmed_data/{sample}_R2_val_2_fastqc.html",
+        zip="results/01_preprocess/03_FastQC_trimmed_data/{sample}_R2_val_2_fastqc.zip"
+    log:
+        "logs/03_FastQC_trimmed/{sample}_R2_trimmed.log"
+    conda:
+        "envs/fastq.yaml"
+    threads: 2
+    shell:
+        "fastqc -t {threads} -o results/01_preprocess/03_FastQC_trimmed_data/ {input.trimmed_fq} > {log} 2>&1"
+
+rule fqscreen_trimmed_data_R1:
+    input:
+        trimmed_fq="results/01_preprocess/02_trimmed_data/{sample}_R1_val_1.fq.gz"
+    output:
+        trimmed_fqscreen_html="results/01_preprocess/04_FQScreen_trimmed_data/{sample}_R1_val_1_screen.html",
+        trimmed_fqscreen_txt="results/01_preprocess/04_FQScreen_trimmed_data/{sample}_R1_val_1_screen.txt"
+    log:
+        trimmed="logs/04_FQScreen_trimmed_data/{sample}_R1_trimmed.log",
+    conda:
+        "envs/fqscreen.yaml"
+    threads: 2
+    shell:
+        """
+        fastq_screen --aligner bowtie2 --threads {threads} \
+        --conf {config[fastq_screen_conf]} \
+        --outdir results/01_preprocess/04_FQScreen_trimmed_data {input.trimmed_fq} > {log.trimmed} 2>&1
+        """
+
+rule fqscreen_trimmed_data_R2:
+    input:
+        trimmed_fq="results/01_preprocess/02_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        trimmed_fqscreen_html="results/01_preprocess/04_FQScreen_trimmed_data/{sample}_R2_val_2_screen.html",
+        trimmed_fqscreen_txt="results/01_preprocess/04_FQScreen_trimmed_data/{sample}_R2_val_2_screen.txt"
+    log:
+        trimmed="logs/04_FQScreen_trimmed_data/{sample}_R2_trimmed.log",
+    conda:
+        "envs/fqscreen.yaml"
+    threads: 2
+    shell:
+        """
+        fastq_screen --aligner bowtie2 --threads {threads} \
+        --conf {config[fastq_screen_conf]} \
+        --outdir results/01_preprocess/04_FQScreen_trimmed_data {input.trimmed_fq} > {log.trimmed} 2>&1
+        """
+
+rule salmon_quant:
+    input:
+        R1="results/01_preprocess/02_trimmed_data/{sample}_R1_val_1.fq.gz",
+        R2="results/01_preprocess/02_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        bam="results/01_preprocess/05_salmon_quant/{sample}_quant/quant.sf"
+    conda:
+        "envs/salmon.yaml"
+    threads: 5
+    shell:
+        """
+        salmon quant -i {config[salmon_index_dir]} -l A \
+        -1 {input.R1} -2 {input.R2} \
+        -p {threads} --validateMappings \
+        --output results/01_preprocess/05_salmon_quant/{wildcards.sample}_quant
+        """
+
+rule salmon_quant_GCbiascorrected:
+    input:
+        R1="results/01_preprocess/02_trimmed_data/{sample}_R1_val_1.fq.gz",
+        R2="results/01_preprocess/02_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        bam="results/01_preprocess/10_salmon_GCbiascorrected/{sample}_quant/quant.sf"
+    conda:
+        "envs/salmon.yaml"
+    threads: 8
+    log:
+        salmon="logs/10_salmon_GCbiascorrected/{sample}_salmon.log",
+    shell:
+        """
+        salmon quant -i {config[salmon_index_dir]} -l A \
+        -1 {input.R1} -2 {input.R2} \
+        -p {threads} --validateMappings --gcBias --seqBias\
+        --output results/01_preprocess/10_salmon_GCbiascorrected/{wildcards.sample}_quant\
+        > {log.salmon} 2>&1
+        """
+        
+rule star_aligner:
+    input:
+        R1="results/01_preprocess/02_trimmed_data/{sample}_R1_val_1.fq.gz",
+        R2="results/01_preprocess/02_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        bam="results/01_preprocess/06_star_aligned/{sample}_trimmed_Aligned.sortedByCoord.out.bam",
+        idx="results/01_preprocess/06_star_aligned/{sample}_trimmed_Aligned.sortedByCoord.out.bam.bai"
+    log:
+        star="logs/06_star_aligned/{sample}_staralign.log",
+        index="logs/06_star_aligned/{sample}_index.log",
+    conda:
+        "envs/star.yaml"
+    threads: 7
+    shell:
+        """
+        STAR \
+            --runThreadN {threads} \
+            --genomeDir {config[star_genome_dir]} \
+            --sjdbGTFfile {config[GTF_file]} \
+            --readFilesCommand zcat \
+            --readFilesIn {input.R1} {input.R2} \
+         --outFileNamePrefix results/01_preprocess/06_star_aligned/{wildcards.sample}_trimmed_ \
+         --outSAMtype BAM SortedByCoordinate > {log.star} 2>&1
+
+        # Generate index for the output BAM file
+        samtools index {output.bam}
+        """
+
+rule picard_markduplicates:
+    input:
+        bam="results/01_preprocess/06_star_aligned/{sample}_trimmed_Aligned.sortedByCoord.out.bam"
+    output:
+        metrics="results/01_preprocess/07_markdup/{sample}_trimmed_Aligned.sortedByCoord.out_marked_duplicates_metrics.txt"
+    log:
+        log="logs/07_markdup/{sample}_markdup_log.txt"
+    conda:
+        "envs/picard.yaml"
+    shell:
+        """
+        picard MarkDuplicates \
+        I={input.bam} \
+        O="/dev/null" \
+        M={output.metrics} \
+        > {log.log} 2>&1
+        """
+
+rule calculate_tin:
+    input:
+        bam="results/01_preprocess/06_star_aligned/{sample}_trimmed_Aligned.sortedByCoord.out.bam"
+    output:
+        tsv="results/01_preprocess/08_TinScore/{sample}.tsv"
+    conda:
+        "envs/rseqc.yaml"
+    threads: 6
+    shell:
+        """
+        if [ "{config[run_rseqc]}" = "True" ]; then
+            calculate-tin.py -r {config[bed_file]} -i {input.bam} --names={wildcards.sample} -p {threads} 1> {output.tsv}
+        else
+            echo "RSeQC analysis is turned off in the config."
+            exit 1
+        fi
+        """
+
+rule merge_tin:
+    input:
+        expand("results/01_preprocess/08_TinScore/{sample}.tsv", sample=config["samples"])
+    output:
+        "results/01_preprocess/08_TinScore/merged.tsv"
+    conda:
+        "envs/rseqc.yaml"
+    shell:
+        """
+        if [ "{config[run_rseqc]}" = "True" ]; then
+            merge-tin.py --input-files {input} --output-file {output}
+        else
+            echo "RSeQC analysis is turned off in the config."
+            exit 1
+        fi
+        """
+
+rule calculate_genebodycoverage:
+    input:
+        bam="results/01_preprocess/06_star_aligned/{sample}_trimmed_Aligned.sortedByCoord.out.bam",
+        bam_index="results/01_preprocess/06_star_aligned/{sample}_trimmed_Aligned.sortedByCoord.out.bam.bai"
+    output:
+        pdf=temp("results/01_preprocess/09_GeneBodyCov/{sample}.geneBodyCoverage.curves.pdf"),
+        r=temp("results/01_preprocess/09_GeneBodyCov/{sample}.geneBodyCoverage.r"),
+        txt="results/01_preprocess/09_GeneBodyCov/{sample}.geneBodyCoverage.txt"
+    conda:
+        "envs/rseqc.yaml"
+    shell:
+        """
+        # Update the access and modification times of the index files
+        touch {input.bam_index}
+
+        if [ "{config[run_rseqc]}" = "True" ]; then
+            geneBody_coverage.py -r {config[bed_file]} -i {input.bam} -o results/01_preprocess/09_GeneBodyCov/{wildcards.sample}
+        else
+            echo "RSeQC analysis is turned off in the config."
+            exit 1
+        fi
+        """
+
+rule mark_genebodycoverage_completed:
+    input:
+        txts=expand("results/01_preprocess/09_GeneBodyCov/{sample}.geneBodyCoverage.txt", sample=config["samples"])
+    output:
+        completion_marker="results/01_preprocess/09_GeneBodyCov/genebodycoverage_completed.txt"
+    shell:
+        """
+        touch {output.completion_marker}
+        """
+
+
+def multiqc_inputs(wildcards):
+    inputs = []
+    
+    if config["run_rseqc"]:
+        inputs.extend([
+            "results/02_qc_plots/08_TinScore/tin_scores.png",
+            "results/01_preprocess/09_GeneBodyCov/genebodycoverage_completed.txt"
+        ])
+    return inputs
+
+rule multiqc:
+    input:
+        multiqc_inputs
+    output:
+        html="results/02_qc_plots/{analysis}/multiqc_report.html"
+    params:
+        outdir="results/02_qc_plots/{analysis}",
+        configfile="envs/multiqc_config.yaml"
+    conda:
+        "envs/multiqc.yaml"
+    shell:
+        """
+        multiqc -c {params.configfile} -o {params.outdir} results/01_preprocess/{wildcards.analysis} -p -s -d --interactive
+        """
+
+#rule salmon_post_snpsplit:
+
+#rule star_transcriptome:
+
+#rule salmon_alignment_based:
