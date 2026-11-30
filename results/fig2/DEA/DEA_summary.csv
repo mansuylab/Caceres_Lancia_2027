@@ -1,0 +1,9 @@
+"tissue","contrast","genes","p05","FDR05"
+"Placenta","Females",14439,348,0
+"Placenta","Males",14439,1122,0
+"Placenta","Main",14439,1529,5
+"Placenta","Interaction",14439,137,0
+"FetalBrain","Females",14745,590,0
+"FetalBrain","Males",14745,496,0
+"FetalBrain","Main",14745,869,1
+"FetalBrain","Interaction",14745,277,0
