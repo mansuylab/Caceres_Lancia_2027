@@ -1,0 +1,42 @@
+samples:
+  - PFC_F1_203
+  - PFC_F1_213
+  - PFC_F1_218
+  - PFC_F1_221
+  - PFC_F1_224
+  - PFC_F1_228
+  - PFC_F1_229
+  - PFC_F1_239
+  - PFC_F_F2_256
+  - PFC_F_F2_257
+  - PFC_F_F2_259
+  - PFC_F_F2_277
+  - PFC_F_F2_278
+  - PFC_F_F2_282
+  - PFC_F_F2_284
+  - PFC_F_F2_290
+  - PFC_M_F2_207
+  - PFC_M_F2_222
+  - PFC_M_F2_237
+  - PFC_M_F2_239
+trimming_params:
+    quality: 20
+    length: 30
+    stringency: 2
+ref_genome_dir: "/mnt/IM/groupMansuy/kerem/auxiliary/genomes/mm10_forWGBS"
+ref_genome_dir_fqsgenome: "/mnt/IM/groupMansuy/kerem/auxiliary/conf/FastQ_Screen_Genomes_Bisulfite/Mouse/GRCm38"
+ref_genome_dir_bowtie2_fqsgenome: "/mnt/IM/groupMansuy/kerem/auxiliary/conf/FastQ_Screen_Genomes/Mouse"
+ref_initial_fasta: "/mnt/IM/groupMansuy/kerem/auxiliary/genomes/mm10_forWGBS/GRCm38.primary_assembly.genome.fa"
+ref_canonical: "/mnt/IM/groupMansuy/kerem/auxiliary/genomes/mm10_forWGBS/GRCm38.primary_assembly.genome.canonical.bed"
+blacklist_region: "/mnt/IM/groupMansuy/kerem/auxiliary/region_of_interest_coordinates/mm10_blacklist_Boyle_2019/ENCFF547MET.bed"
+fastq_screen_conf: "/mnt/IM/groupMansuy/kerem/auxiliary/conf/fastq_screen_bismark.conf"
+ref_genome_dir_ecoli_bisulfite: "/mnt/IM/groupMansuy/saverio/RRBS_MSUS38/GCA_904425475.1"
+run_multiqc: false  # or false to skip
+ANALYSIS_DIRS:
+  - 00_FastQC_raw_data
+  - 02_FastQC_trimmed_data
+  - 03_aligned_data
+  - 03_aligned_data_ecoli_bisulfite
+  - 05_FQScreen_trimmed_data
+  - 06_me_extracted
+  - 06_me_extracted_ecoli

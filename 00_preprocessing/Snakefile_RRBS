@@ -1,0 +1,336 @@
+configfile: "config.yaml"
+
+# Expand analysis directories for rule all targets
+analysis_targets = []
+
+for analysis in config["ANALYSIS_DIRS"]:
+    analysis_targets.append(f"results_batch2/02_qc_plots/{analysis}/multiqc_report.html")
+
+
+
+input_files = [
+]
+
+input_files.extend(
+    expand(
+        [
+        "results_batch2/01_preprocess/00_FastQC_raw_data/{sample}_R1_fastqc.html",
+        "results_batch2/01_preprocess/00_FastQC_raw_data/{sample}_R2_fastqc.html",
+        "results_batch2/01_preprocess/02_FastQC_trimmed_data/{sample}_R1_val_1_fastqc.html",
+        "results_batch2/01_preprocess/02_FastQC_trimmed_data/{sample}_R2_val_2_fastqc.html",
+        "results_batch2/01_preprocess/05_FQScreen_trimmed_data/{sample}_R1_val_1_screen.html",
+        "results_batch2/01_preprocess/05_FQScreen_trimmed_data/{sample}_R2_val_2_screen.html"
+        ],
+        sample=config["samples"]
+    )
+)
+
+input_files.extend(analysis_targets)
+
+rule all:
+    input:
+        input_files
+
+rule fqc_raw_data_R1:
+    input:
+        raw_fq="rawdata_0626/{sample}/{sample}_R1.fq.gz"
+    output:
+        html="results_batch2/01_preprocess/00_FastQC_raw_data/{sample}_R1_fastqc.html",
+        zip="results_batch2/01_preprocess/00_FastQC_raw_data/{sample}_R1_fastqc.zip"
+    log:
+        "logs/01_FastQC_raw/{sample}_R1.log"
+    conda:
+        "envs/fastqc.yaml"
+    threads: 1
+    shell:
+        "fastqc -t {threads} -o results_batch2/01_preprocess/00_FastQC_raw_data/ {input.raw_fq} > {log} 2>&1"
+
+rule fqc_raw_data_R2:
+    input:
+        raw_fq="rawdata_0626/{sample}/{sample}_R2.fq.gz"
+    output:
+        html="results_batch2/01_preprocess/00_FastQC_raw_data/{sample}_R2_fastqc.html",
+        zip="results_batch2/01_preprocess/00_FastQC_raw_data/{sample}_R2_fastqc.zip"
+    log:
+        "logs/01_FastQC_raw/{sample}_R2_trimmed.log"
+    conda:
+        "envs/fastqc.yaml"
+    threads: 1
+    shell:
+        "fastqc -t {threads} -o results_batch2/01_preprocess/00_FastQC_raw_data/ {input.raw_fq} > {log} 2>&1"
+
+
+rule trimming:
+    input:
+        read1="rawdata_0626/{sample}/{sample}_R1.fq.gz",
+        read2="rawdata_0626/{sample}/{sample}_R2.fq.gz"
+    output:
+        trimmed1="results_batch2/01_preprocess/01_trimmed_data/{sample}_R1_val_1.fq.gz",
+        trimmed2="results_batch2/01_preprocess/01_trimmed_data/{sample}_R2_val_2.fq.gz"
+    params:
+        quality=config["trimming_params"]["quality"],
+        length=config["trimming_params"]["length"],
+        stringency=config["trimming_params"]["stringency"]
+    log:
+        "logs/02_trimming/{sample}_trimming.log"
+    conda:
+        "envs/trimg.yaml"
+    threads: 2
+    shell:
+        """
+        trim_galore --paired \
+            --non_directional \
+            --rrbs \
+            -q {params.quality} \
+            --length {params.length} \
+            --trim-n \
+            --stringency {params.stringency} \
+            --output_dir results_batch2/01_preprocess/01_trimmed_data/ \
+            {input.read1} {input.read2} \
+            > {log} 2>&1
+        """
+rule fqc_trimmed_data_R1:
+    input:
+        trimmed_fq="results_batch2/01_preprocess/01_trimmed_data/{sample}_R1_val_1.fq.gz"
+    output:
+        html="results_batch2/01_preprocess/02_FastQC_trimmed_data/{sample}_R1_val_1_fastqc.html",
+        zip="results_batch2/01_preprocess/02_FastQC_trimmed_data/{sample}_R1_val_1_fastqc.zip"
+    log:
+        "logs/03_FastQC_trimmed/{sample}_R1_trimmed.log"
+    conda:
+        "envs/fastqc.yaml"
+    threads: 1
+    shell:
+        "fastqc -t {threads} -o results_batch2/01_preprocess/02_FastQC_trimmed_data/ {input.trimmed_fq} > {log} 2>&1"
+
+rule fqc_trimmed_data_R2:
+    input:
+        trimmed_fq="results_batch2/01_preprocess/01_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        html="results_batch2/01_preprocess/02_FastQC_trimmed_data/{sample}_R2_val_2_fastqc.html",
+        zip="results_batch2/01_preprocess/02_FastQC_trimmed_data/{sample}_R2_val_2_fastqc.zip"
+    log:
+        "logs/03_FastQC_trimmed/{sample}_R2_trimmed.log"
+    conda:
+        "envs/fastqc.yaml"
+    threads: 1
+    shell:
+        "fastqc -t {threads} -o results_batch2/01_preprocess/02_FastQC_trimmed_data/ {input.trimmed_fq} > {log} 2>&1"
+
+rule aligner:
+    input:
+        r1="results_batch2/01_preprocess/01_trimmed_data/{sample}_R1_val_1.fq.gz",
+        r2="results_batch2/01_preprocess/01_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        bam="results_batch2/01_preprocess/03_aligned_data/{sample}_R1_val_1_bismark_bt2_pe.bam",
+        report="results_batch2/01_preprocess/03_aligned_data/{sample}_R1_val_1_bismark_bt2_PE_report.txt"
+    log:
+        "logs/04_aligner/{sample}.log"
+    conda:
+        "envs/bismark.yaml"
+    threads: 2
+    shell:
+        """
+        # Run Bismark
+        bismark {config[ref_genome_dir]} \
+            --non_directional \
+            --multicore {threads} \
+            -o results_batch2/01_preprocess/03_aligned_data/ \
+            -1  {input.r1} -2 {input.r2} \
+            > {log} 2>&1
+        """
+        
+rule aligner_ecoli_bisulfite:
+    input:
+        r1="results_batch2/01_preprocess/01_trimmed_data/{sample}_R1_val_1.fq.gz",
+        r2="results_batch2/01_preprocess/01_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        bam="results_batch2/01_preprocess/03_aligned_data_ecoli_bisulfite/{sample}_R1_val_1_bismark_bt2_pe.bam",
+        report="results_batch2/01_preprocess/03_aligned_data_ecoli_bisulfite/{sample}_R1_val_1_bismark_bt2_PE_report.txt"
+    log:
+        "logs/04_aligner_ecoli_bisulfite/{sample}.log"
+    conda:
+        "envs/bismark.yaml"
+    threads: 2
+    shell:
+        """
+        # Log the path of the bismark binary
+        which bismark > logs/04_aligner_ecoli_bisulfite/{wildcards.sample}_bismark_path.log 2>&1
+        which bowtie2 > logs/04_aligner_ecoli_bisulfite/{wildcards.sample}_bismark_path.log 2>&1
+
+        # Run Bismark
+        bismark {config[ref_genome_dir_ecoli_bisulfite]} \
+            --non_directional \
+            --multicore {threads} \
+            -1 {input.r1} -2 {input.r2} \
+            -o results_batch2/01_preprocess/03_aligned_data_ecoli_bisulfite/ \
+            > {log} 2>&1
+        """
+
+rule sorting:
+    input:
+        bam="results_batch2/01_preprocess/03_aligned_data/{sample}_R1_val_1_bismark_bt2_pe.bam"
+    output:
+        sorted_bam="results_batch2/01_preprocess/04_sorted/{sample}_R1_val_1_bismark_bt2_pe.bam",
+        sorted_bam_index="results_batch2/01_preprocess/04_sorted/{sample}_R1_val_1_bismark_bt2_pe.bam.bai"
+    log:
+        "logs/04_sorting/{sample}_sorted.log"
+    conda:
+        "envs/sorting.yaml"
+    threads: 4
+    shell:
+        """
+        echo "[INFO] Sorting filtered fragments" >> {log}
+
+        # Sorting
+        samtools sort -o {output.sorted_bam} -@ {threads} {input.bam} 2>> {log}
+        
+        echo "[INFO] Indexing sorted fragments" >> {log}
+
+        # Indexing
+        samtools index -@ {threads} {output.sorted_bam} 2>> {log}
+        """
+        
+rule extraction:
+    input:
+        bam="results_batch2/01_preprocess/03_aligned_data/{sample}_R1_val_1_bismark_bt2_pe.bam"
+    output:
+        CpG_text="results_batch2/01_preprocess/06_me_extracted/{sample}/CpG_context_{sample}_R1_val_1_bismark_bt2_pe.txt",
+        CHG_text=temp("results_batch2/01_preprocess/06_me_extracted/{sample}/CHG_context_{sample}_R1_val_1_bismark_bt2_pe.txt"),
+        CHH_text=temp("results_batch2/01_preprocess/06_me_extracted/{sample}/CHH_context_{sample}_R1_val_1_bismark_bt2_pe.txt"),
+        bedGraph="results_batch2/01_preprocess/06_me_extracted/{sample}/{sample}_R1_val_1_bismark_bt2_pe.bedGraph.gz",
+        coverage="results_batch2/01_preprocess/06_me_extracted/{sample}/{sample}_R1_val_1_bismark_bt2_pe.bismark.cov.gz",
+        CpG_report="results_batch2/01_preprocess/06_me_extracted/{sample}/{sample}_R1_val_1_bismark_bt2_pe.CpG_report.txt",
+        splitting_report="results_batch2/01_preprocess/06_me_extracted/{sample}/{sample}_R1_val_1_bismark_bt2_pe_splitting_report.txt",
+        cytosine_context="results_batch2/01_preprocess/06_me_extracted/{sample}/{sample}_R1_val_1_bismark_bt2_pe.cytosine_context_summary.txt",
+        M_bias="results_batch2/01_preprocess/06_me_extracted/{sample}/{sample}_R1_val_1_bismark_bt2_pe.M-bias.txt"
+    log:
+        "logs/06_extraction/{sample}.log"
+    conda:
+        "envs/bismark.yaml"
+    threads: 3
+    shell:
+        """
+        bismark_methylation_extractor \
+            --output results_batch2/01_preprocess/06_me_extracted/{wildcards.sample}  \
+            --cytosine_report \
+            --comprehensive \
+            --genome_folder {config[ref_genome_dir]} \
+            {input.bam} \
+            > {log} 2>&1
+        """
+
+rule sorting_ecoli:
+    input:
+        bam="results_batch2/01_preprocess/03_aligned_data_ecoli_bisulfite/{sample}_R1_val_1_bismark_bt2_pe.bam"
+    output:
+        sorted_bam="results_batch2/01_preprocess/04_sorted_ecoli/{sample}_R1_val_1_bismark_bt2_pe.bam",
+        sorted_bam_index="results_batch2/01_preprocess/04_sorted_ecoli/{sample}_R1_val_1_bismark_bt2_pe.bam.bai"
+    log:
+        "logs/04_sorted_ecoli/{sample}_sorted.log"
+    conda:
+        "envs/sorting.yaml"
+    threads: 4
+    shell:
+        """
+        echo "[INFO] Sorting filtered fragments" >> {log}
+
+        # Sorting
+        samtools sort -o {output.sorted_bam} -@ {threads} {input.bam} 2>> {log}
+        
+        echo "[INFO] Indexing sorted fragments" >> {log}
+
+        # Indexing
+        samtools index -@ {threads} {output.sorted_bam} 2>> {log}
+        """
+        
+rule extraction_ecoli:
+    input:
+        bam="results_batch2/01_preprocess/03_aligned_data_ecoli_bisulfite/{sample}_R1_val_1_bismark_bt2_pe.bam"
+    output:
+        CpG_text="results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/CpG_context_{sample}_R1_val_1_bismark_bt2_pe.txt",
+        CHG_text=temp("results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/CHG_context_{sample}_R1_val_1_bismark_bt2_pe.txt"),
+        CHH_text=temp("results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/CHH_context_{sample}_R1_val_1_bismark_bt2_pe.txt"),
+        bedGraph="results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/{sample}_R1_val_1_bismark_bt2_pe.bedGraph.gz",
+        coverage="results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/{sample}_R1_val_1_bismark_bt2_pe.bismark.cov.gz",
+        CpG_report="results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/{sample}_R1_val_1_bismark_bt2_pe.CpG_report.txt",
+        splitting_report="results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/{sample}_R1_val_1_bismark_bt2_pe_splitting_report.txt",
+        cytosine_context="results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/{sample}_R1_val_1_bismark_bt2_pe.cytosine_context_summary.txt",
+        M_bias="results_batch2/01_preprocess/06_me_extracted_ecoli/{sample}/{sample}_R1_val_1_bismark_bt2_pe.M-bias.txt"
+    log:
+        "logs/06_me_extracted_ecoli/{sample}.log"
+    conda:
+        "envs/bismark.yaml"
+    threads: 3
+    shell:
+        """
+        bismark_methylation_extractor \
+            --output results_batch2/01_preprocess/06_me_extracted_ecoli/{wildcards.sample}  \
+            --cytosine_report \
+            --comprehensive \
+            --genome_folder {config[ref_genome_dir_ecoli_bisulfite]} \
+            {input.bam} \
+            > {log} 2>&1
+        """
+        
+rule fqscreen_trimmed_data_R1:
+    input:
+        trimmed_fq="results_batch2/01_preprocess/01_trimmed_data/{sample}_R1_val_1.fq.gz"
+    output:
+        trimmed_fqscreen_html="results_batch2/01_preprocess/05_FQScreen_trimmed_data/{sample}_R1_val_1_screen.html",
+        trimmed_fqscreen_txt="results_batch2/01_preprocess/05_FQScreen_trimmed_data/{sample}_R1_val_1_screen.txt"
+    log:
+        trimmed="logs/05_FQScreen_trimmed_data/{sample}_R1_trimmed.log",
+    conda:
+        "envs/fqscreen.yaml"
+    threads: 2
+    shell:
+        """
+        fastq_screen --bisulfite --aligner bowtie2 --threads {threads} \
+        --conf {config[fastq_screen_conf]} \
+        --outdir results_batch2/01_preprocess/05_FQScreen_trimmed_data {input.trimmed_fq} > {log.trimmed} 2>&1
+        """
+
+rule fqscreen_trimmed_data_R2:
+    input:
+        trimmed_fq="results_batch2/01_preprocess/01_trimmed_data/{sample}_R2_val_2.fq.gz"
+    output:
+        trimmed_fqscreen_html="results_batch2/01_preprocess/05_FQScreen_trimmed_data/{sample}_R2_val_2_screen.html",
+        trimmed_fqscreen_txt="results_batch2/01_preprocess/05_FQScreen_trimmed_data/{sample}_R2_val_2_screen.txt"
+    log:
+        trimmed="logs/05_FQScreen_trimmed_data/{sample}_R1_trimmed.log",
+    conda:
+        "envs/fqscreen.yaml"
+    threads: 2
+    shell:
+        """
+        fastq_screen --bisulfite --aligner bowtie2 --threads {threads} \
+        --conf {config[fastq_screen_conf]} \
+        --outdir results_batch2/01_preprocess/05_FQScreen_trimmed_data {input.trimmed_fq} > {log.trimmed} 2>&1
+        """
+
+def multiqc_inputs(wildcards):
+    inputs = []
+    if config.get("run_multiqc", True):
+        # Add pipeline-specific inputs here if needed
+        pass
+    return inputs
+
+rule multiqc:
+    input:
+        multiqc_inputs
+    output:
+        html="results_batch2/02_qc_plots/{analysis}/multiqc_report.html"
+    params:
+        outdir="results_batch2/02_qc_plots/{analysis}",
+        configfile="envs/multiqc_config.yaml"
+    log:
+        "logs/06_multiqc/{analysis}_multiqc.log"
+    conda:
+        "envs/multiqc.yaml"
+    shell:
+        """
+        multiqc -c {params.configfile} -o {params.outdir} results_batch2/01_preprocess/{wildcards.analysis} -p -s -d --interactive > {log} 2>&1
+        """
+        
+    
